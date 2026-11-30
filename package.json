@@ -1,0 +1,31 @@
+{
+  "name": "mediasbuy-bot",
+  "version": "1.0.0",
+  "description": "Professional Telegram bot with database, admin panel, and automation",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "keywords": [
+    "telegram",
+    "bot",
+    "mediasbuy"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.18.1",
+    "cors": "^2.8.6",
+    "dotenv": "^16.3.1",
+    "express": "^4.22.2",
+    "mssql": "^11.0.1",
+    "node-schedule": "^2.1.1",
+    "node-telegram-bot-api": "^0.63.0",
+    "nodemon": "^3.1.14",
+    "playwright": "^1.40.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

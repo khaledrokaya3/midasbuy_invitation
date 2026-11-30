@@ -1,0 +1,22 @@
+node_modules/
+bot.db
+*.log
+.DS_Store
+.env
+.env.local
+/old bot
+/plans
+/txt.txt
+*.sh
+*.bat
+DEPLOYMENT.md
+/plan
+/src/plan
+/test
+*.md
+/data/
+session_tokens.json
+data/session_tokens.json
+/harvest/
+wechat
+eraser-flows
