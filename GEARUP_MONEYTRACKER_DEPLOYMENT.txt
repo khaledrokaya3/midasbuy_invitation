@@ -1,0 +1,55 @@
+MoneyTracker GearUp bot-side deployment note
+
+Database contract
+------------------
+Apply src/database/schema.sql to a new database, or run the idempotent
+startup migration in src/database/migrations-new.js against an existing
+database. The migration creates no customer-event history. Existing PINs keep
+acquisition_cost_usd = NULL until reconciled; they are not silently assigned
+zero cost. PINs imported by the Telegram bot are active immediately after the
+acquisition cost is recorded. PINs imported through MoneyTracker remain
+pending_expense until the expense acknowledgement activates them.
+
+Customer outbox rows are exactly:
+- DepositCredited: source_id is deposits.id as text, currency is USD for USD
+  and USDT, or EGP for EGP, amount is the credited amount, and package_id and
+  quantity are NULL.
+- GearUpPurchased: source_id is gearup_purchases.id as text, amount is the
+  completed total, and package_id and quantity are populated.
+
+Customer operations and outbox inserts use the transaction-owned sp_getapplock
+resource midasbuy:integration-events. Consumers advance their cursor only
+after processing a committed row, in ascending id order. Admin events use
+gearup_admin_events.id and lock resource midasbuy:gearup-admin-events with the
+same rule.
+
+Shared operation adapters
+-------------------------
+MoneyTracker's server-side adapter must call these bot-side methods with a
+caller-scoped stable operation id:
+- gearupService.addPackage(name, priceEgp, priceUsd, { operationId })
+- gearupService.updatePackage(packageId, fields, { operationId, expectedVersion })
+- gearupService.addPins(packageId, pinLines, { operationId,
+  acquisitionCostUsd, origin, importBatchId })
+- gearupService.acknowledgePinImport(operationId)
+- gearupService.removePins(packageId, count, { operationId })
+- gearupService.claimManualPins(packageId, count, { operationId, orderId })
+- gearupService.restoreManualPins(operationId, orderId)
+
+Operation results contain ids and counts only; plaintext PINs are returned only
+by the server-only adapter and are never stored in operation results, browser
+responses, or logs. MoneyTracker imports are pending_expense until
+acknowledgement activates them; Telegram bot imports are active immediately
+after insertion. Duplicate hashes are globally rejected.
+
+Rollout
+-------
+1. Deploy the schema/migration and verify MoneyTrackerGearUp is absent or
+   ready = 0.
+2. Deploy shared adapters, the admin-event consumer, and the recurring
+   server-to-server sync scheduler. Set MONEYTRACKER_SYNC_URL and BOT_SYNC_TOKEN;
+   the scheduler sends X-Bot-Sync-Token and never exposes it to frontend code.
+3. Verify expense acknowledgement activates pending imports and that stopped
+   customer import does not stop admin-event consumption.
+4. Only then set integration_contract.ready = 1 and start the customer-event
+   importer. Never enable it before the admin path is acknowledged and verified.
